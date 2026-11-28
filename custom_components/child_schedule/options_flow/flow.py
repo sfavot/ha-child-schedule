@@ -107,8 +107,10 @@ class ChildScheduleOptionsFlow(OptionsFlow):
     def _location_labels(self) -> dict[str, str]:
         return dict(self._config.get(CONF_LOCATION_LABELS) or {})
 
-    def _location_selector(self) -> SelectSelector:
-        return location_selector(self._locations(), self._location_labels())
+    def _location_selector(self, *current: str | None) -> SelectSelector:
+        return location_selector(
+            self._locations(), self._location_labels(), current
+        )
 
     async def _async_get_exceptions(self) -> list[ScheduleException]:
         """Return the persisted exceptions, soonest first."""
@@ -494,7 +496,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                 ),
                 vol.Required(
                     "location", default=school.get("location", "school")
-                ): self._location_selector(),
+                ): self._location_selector(school.get("location", "school")),
                 vol.Required(
                     "days",
                     default=[str(day) for day in school.get("days", [0, 1, 3, 4])],
@@ -556,13 +558,17 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                             default=vacation.get(
                                 "even_year_first_location", DEFAULT_LOCATION
                             ),
-                        ): self._location_selector(),
+                        ): self._location_selector(
+                            vacation.get("even_year_first_location", DEFAULT_LOCATION)
+                        ),
                         vol.Required(
                             "odd_year_first_location",
                             default=vacation.get(
                                 "odd_year_first_location", DEFAULT_LOCATION
                             ),
-                        ): self._location_selector(),
+                        ): self._location_selector(
+                            vacation.get("odd_year_first_location", DEFAULT_LOCATION)
+                        ),
                         vol.Required(
                             "source",
                             default=holidays.get("source", HOLIDAY_SOURCE_MANUAL),
@@ -602,11 +608,15 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                 vol.Required(
                     "even_year_first_location",
                     default=vacation.get("even_year_first_location", DEFAULT_LOCATION),
-                ): self._location_selector(),
+                ): self._location_selector(
+                    vacation.get("even_year_first_location", DEFAULT_LOCATION)
+                ),
                 vol.Required(
                     "odd_year_first_location",
                     default=vacation.get("odd_year_first_location", DEFAULT_LOCATION),
-                ): self._location_selector(),
+                ): self._location_selector(
+                    vacation.get("odd_year_first_location", DEFAULT_LOCATION)
+                ),
                 vol.Required(
                     "source",
                     default=holidays.get("source", HOLIDAY_SOURCE_MANUAL),
@@ -875,7 +885,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                     vol.Required(
                         "location",
                         description={"suggested_value": suggested["location"]},
-                    ): self._location_selector(),
+                    ): self._location_selector(suggested["location"]),
                     vol.Required(
                         "start", description={"suggested_value": suggested["start"]}
                     ): FlexibleDateTimeSelector(),

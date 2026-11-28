@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -48,15 +48,25 @@ def weekday_selector(multiple: bool = False) -> SelectSelector:
 def location_selector(
     locations: list[str],
     labels: Mapping[str, str] | None = None,
+    current: Iterable[str | None] = (),
 ) -> SelectSelector:
-    """Dropdown of locations showing their display label (the code is the value)."""
+    """Dropdown of the defined locations, showing their label (the code is the value).
+
+    No free text: with ``custom_value`` the frontend shows the raw code once a
+    value is picked, and new locations are created in the "Locations" step.
+    ``current`` lists values already stored or suggested (a default, a location
+    removed since) so they stay selectable instead of failing validation.
+    """
+    options = list(locations)
+    options.extend(
+        value for value in dict.fromkeys(current) if value and value not in options
+    )
     return SelectSelector(
         SelectSelectorConfig(
             options=[
                 {"value": location, "label": display_location(location, labels)}
-                for location in locations
+                for location in options
             ],
-            custom_value=True,
             mode=SelectSelectorMode.DROPDOWN,
         )
     )

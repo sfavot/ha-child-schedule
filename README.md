@@ -44,6 +44,8 @@ For each child (one config entry per child):
 | `button.<child>_cancel_next_period` | Cancel the next period away from the default location (see below) |
 | `button.<child>_restore_schedule` | Remove the cancellations made with the button above |
 
+Entity IDs are built from the child ID, not the device name or the UI language. Entities registered by an earlier version keep their existing ID; rename them in the entity settings if you want the short form.
+
 All entities expose attributes: `child_name`, `effective_location`, `assigned_location`, `source`, `reason`, `priority`, `period_start`, `period_end`, `next_change`, `iso_week`, `metadata`, `school_holiday_source` (`manual`, `api`, or `api_fallback`).
 
 `sensor.<child>_location` also exposes `exceptions` (the exceptions in progress or upcoming, each with `id`, `location`, `start`, `end`, `reason`, `origin`) and `next_cancellable_period` (`location`, `start`, `end`, `in_progress`; `null` when nothing can be cancelled).

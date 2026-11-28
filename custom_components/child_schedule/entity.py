@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -32,13 +32,19 @@ class ChildScheduleEntity(CoordinatorEntity[ChildScheduleCoordinator]):
     """
 
     _attr_has_entity_name = True
+    # Platform domain ("sensor", "button"...), set by each platform class.
+    _platform_domain: ClassVar[str]
 
     def __init__(self, coordinator: ChildScheduleCoordinator, key: str) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.child_id}_{key}"
-        # Stable English entity_id suffix regardless of UI language
-        # (e.g. sensor.alex_location, not sensor.alex_lieu in French UI).
-        self._attr_suggested_object_id = f"{coordinator.child_id}_{key}"
+        # Short, stable, language-independent entity_id (e.g. sensor.alex_location,
+        # button.alex_cancel_next_period). With has_entity_name Home Assistant would
+        # otherwise build it from the device name and the translated entity name.
+        # Home Assistant has no "suggested object id" attribute: setting entity_id
+        # before the entity is added is the supported way to suggest one. Entities
+        # already in the registry keep their id (looked up by unique_id).
+        self.entity_id = f"{self._platform_domain}.{coordinator.child_id}_{key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, coordinator.child_id)},
             name=coordinator.child_name,

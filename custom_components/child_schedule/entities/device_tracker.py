@@ -30,6 +30,7 @@ class ScheduleTracker(ChildScheduleEntity, TrackerEntity):
     Otherwise it reports the location code as its state.
     """
 
+    _platform_domain = "device_tracker"
     _attr_translation_key = "tracker"
     _attr_source_type = SourceType.GPS
 

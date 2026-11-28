@@ -29,6 +29,8 @@ async def async_setup_entry(
 class LocationBinarySensor(ChildScheduleEntity, BinarySensorEntity):
     """On when the child's effective location matches a given location."""
 
+    _platform_domain = "binary_sensor"
+
     def __init__(
         self,
         coordinator: ChildScheduleCoordinator,

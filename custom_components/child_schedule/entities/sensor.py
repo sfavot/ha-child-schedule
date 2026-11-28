@@ -34,6 +34,8 @@ async def async_setup_entry(
 class LocationSensor(ChildScheduleEntity, SensorEntity):
     """Current effective location of the child."""
 
+    _platform_domain = "sensor"
+
     _attr_translation_key = "location"
 
     def __init__(self, coordinator: ChildScheduleCoordinator) -> None:
@@ -67,6 +69,8 @@ class LocationSensor(ChildScheduleEntity, SensorEntity):
 class AssignedLocationSensor(ChildScheduleEntity, SensorEntity):
     """Current assigned (planned) location of the child."""
 
+    _platform_domain = "sensor"
+
     _attr_translation_key = "assigned_location"
 
     def __init__(self, coordinator: ChildScheduleCoordinator) -> None:
@@ -79,6 +83,8 @@ class AssignedLocationSensor(ChildScheduleEntity, SensorEntity):
 
 class NextChangeSensor(ChildScheduleEntity, SensorEntity):
     """Next datetime at which the schedule changes."""
+
+    _platform_domain = "sensor"
 
     _attr_translation_key = "next_change"
     _attr_device_class = SensorDeviceClass.TIMESTAMP

@@ -28,6 +28,8 @@ async def async_setup_entry(
 class CancelNextPeriodButton(ChildScheduleEntity, ButtonEntity):
     """Put the default location back on the next period away from it."""
 
+    _platform_domain = "button"
+
     _attr_translation_key = "cancel_next_period"
 
     def __init__(self, coordinator: ChildScheduleCoordinator) -> None:
@@ -39,6 +41,8 @@ class CancelNextPeriodButton(ChildScheduleEntity, ButtonEntity):
 
 class RestoreScheduleButton(ChildScheduleEntity, ButtonEntity):
     """Remove the cancellations made with the cancel button."""
+
+    _platform_domain = "button"
 
     _attr_translation_key = "restore_schedule"
 

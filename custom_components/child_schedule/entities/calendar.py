@@ -27,6 +27,8 @@ async def async_setup_entry(
 class ScheduleCalendar(ChildScheduleEntity, CalendarEntity):
     """Read-only calendar showing custody blocks as all-day events."""
 
+    _platform_domain = "calendar"
+
     _attr_translation_key = "schedule"
 
     def __init__(self, coordinator: ChildScheduleCoordinator) -> None:
