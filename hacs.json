@@ -1,7 +1,7 @@
 {
   "name": "Child Schedule",
   "render_readme": true,
-  "domains": ["sensor", "binary_sensor", "calendar", "device_tracker"],
+  "domains": ["sensor", "binary_sensor", "calendar", "device_tracker", "button"],
   "homeassistant": "2024.8.0",
   "country": "FR"
 }

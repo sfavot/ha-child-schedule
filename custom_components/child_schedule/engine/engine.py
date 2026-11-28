@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Sequence
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from ..models import Child, ScheduleContext, ScheduleResult, TimelineSegment
 from ..rules.base import ScheduleRule
+from .cancellation import CANCEL_SEARCH_HORIZON, CancellablePeriod, find_next_cancellable_period
 from .evaluator import evaluate_rules
 from .timeline import (
     NEXT_CHANGE_HORIZON,
@@ -121,3 +123,16 @@ class ScheduleEngine:
             if segment.start <= local_dt < segment.end:
                 return segment
         return None
+
+    def next_cancellable_period(
+        self,
+        now: datetime,
+        horizon: timedelta = CANCEL_SEARCH_HORIZON,
+    ) -> CancellablePeriod | None:
+        """Return the period in progress or next to start away from the default."""
+        return find_next_cancellable_period(
+            self.timeline,
+            self.child.default_location,
+            self._localize(now),
+            horizon,
+        )

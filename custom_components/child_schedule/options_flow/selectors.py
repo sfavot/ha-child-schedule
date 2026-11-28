@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
     DateTimeSelector,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
-    TimeSelector,
 )
 
 from ..utils.datetime import normalize_ha_datetime_string
+from ..utils.location_labels import display_location
 
 PARITY_EVERY = "every"
 
@@ -45,10 +45,17 @@ def weekday_selector(multiple: bool = False) -> SelectSelector:
     )
 
 
-def location_selector(locations: list[str]) -> SelectSelector:
+def location_selector(
+    locations: list[str],
+    labels: Mapping[str, str] | None = None,
+) -> SelectSelector:
+    """Dropdown of locations showing their display label (the code is the value)."""
     return SelectSelector(
         SelectSelectorConfig(
-            options=locations,
+            options=[
+                {"value": location, "label": display_location(location, labels)}
+                for location in locations
+            ],
             custom_value=True,
             mode=SelectSelectorMode.DROPDOWN,
         )

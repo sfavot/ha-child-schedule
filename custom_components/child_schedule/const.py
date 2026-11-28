@@ -16,7 +16,7 @@ DEFAULT_LOCATION = "home"
 LOCATION_HOME = "home"
 LOCATION_SCHOOL = "school"
 
-PLATFORMS = ["sensor", "binary_sensor", "calendar", "device_tracker"]
+PLATFORMS = ["sensor", "binary_sensor", "calendar", "device_tracker", "button"]
 
 UPDATE_INTERVAL = timedelta(minutes=1)
 
@@ -32,11 +32,14 @@ ATTR_NEXT_CHANGE = "next_change"
 ATTR_ISO_WEEK = "iso_week"
 ATTR_METADATA = "metadata"
 ATTR_SCHOOL_HOLIDAY_SOURCE = "school_holiday_source"
+ATTR_EXCEPTIONS = "exceptions"
+ATTR_NEXT_CANCELLABLE_PERIOD = "next_cancellable_period"
 
 SERVICE_SET_OVERRIDE = "set_override"
 SERVICE_CLEAR_OVERRIDE = "clear_override"
 SERVICE_ADD_EXCEPTION = "add_exception"
 SERVICE_REMOVE_EXCEPTION = "remove_exception"
+SERVICE_CANCEL_NEXT_PERIOD = "cancel_next_period"
 
 ATTR_CHILD_ID = "child_id"
 ATTR_LOCATION = "location"

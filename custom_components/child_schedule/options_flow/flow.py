@@ -19,6 +19,7 @@ from homeassistant.helpers.selector import (
     TextSelector,
     TimeSelector,
 )
+from homeassistant.util import dt as dt_util
 
 from ..const import CONF_CHILD_NAME, CONF_DEFAULT_LOCATION, DEFAULT_LOCATION
 from ..coordinator import ChildScheduleCoordinator
@@ -26,6 +27,7 @@ from ..rules import ScheduleException
 from ..runtime_store import ChildScheduleRuntimeStore
 from ..schedule_builder import (
     CONF_DATE_RANGES,
+    CONF_LOCATION_LABELS,
     CONF_LOCATION_ZONES,
     CONF_LOCATIONS,
     CONF_SCHOOL,
@@ -37,6 +39,7 @@ from ..schedule_builder import (
     ScheduleConfigError,
     validate_schedule_config,
 )
+from ..utils.datetime import normalize_datetime
 from .labels import (
     EditorLabels,
     format_exception_label,
@@ -53,6 +56,8 @@ from .selectors import (
     remove_indices,
     weekday_selector,
 )
+
+
 class ChildScheduleOptionsFlow(OptionsFlow):
     """Schedule editor: edits the declarative schedule configuration.
 
@@ -99,14 +104,29 @@ class ChildScheduleOptionsFlow(OptionsFlow):
     def _labels(self) -> EditorLabels:
         return get_editor_labels(self.hass.config.language)
 
+    def _location_labels(self) -> dict[str, str]:
+        return dict(self._config.get(CONF_LOCATION_LABELS) or {})
+
+    def _location_selector(self) -> SelectSelector:
+        return location_selector(self._locations(), self._location_labels())
+
     async def _async_get_exceptions(self) -> list[ScheduleException]:
+        """Return the persisted exceptions, soonest first."""
         coordinator: ChildScheduleCoordinator | None = self.config_entry.runtime_data
         if coordinator is not None:
             state = await coordinator.async_get_runtime_state()
-            return list(state.exceptions)
-        store = ChildScheduleRuntimeStore(self.hass, self.config_entry.entry_id)
-        state = await store.async_load()
-        return list(state.exceptions)
+        else:
+            store = ChildScheduleRuntimeStore(self.hass, self.config_entry.entry_id)
+            state = await store.async_load()
+        tz = dt_util.get_default_time_zone()
+        return sorted(
+            state.exceptions, key=lambda item: normalize_datetime(item.start, tz)
+        )
+
+    def _exception_label(self, exception: ScheduleException) -> str:
+        return format_exception_label(
+            exception, self._labels(), self._location_labels()
+        )
 
     async def _async_add_exception(self, exception: ScheduleException) -> None:
         coordinator: ChildScheduleCoordinator | None = self.config_entry.runtime_data
@@ -330,9 +350,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                         step_id="weekly_add",
                         data_schema=vol.Schema(
                             {
-                                vol.Required("location"): location_selector(
-                                    self._locations()
-                                ),
+                                vol.Required("location"): self._location_selector(),
                                 vol.Required("start_day"): weekday_selector(),
                                 vol.Required(
                                     "start_time", default="09:00:00"
@@ -369,7 +387,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
             step_id="weekly_add",
             data_schema=vol.Schema(
                 {
-                    vol.Required("location"): location_selector(self._locations()),
+                    vol.Required("location"): self._location_selector(),
                     vol.Required("start_day"): weekday_selector(),
                     vol.Required("start_time", default="09:00:00"): TimeSelector(),
                     vol.Required("end_day"): weekday_selector(),
@@ -476,7 +494,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                 ),
                 vol.Required(
                     "location", default=school.get("location", "school")
-                ): location_selector(self._locations()),
+                ): self._location_selector(),
                 vol.Required(
                     "days",
                     default=[str(day) for day in school.get("days", [0, 1, 3, 4])],
@@ -528,7 +546,6 @@ class ChildScheduleOptionsFlow(OptionsFlow):
             holidays_config["zone"] = user_input["zone"]
             holidays_config.setdefault("periods", [])
             if save_error := await self._async_apply_config():
-                locations = self._locations()
                 schema = vol.Schema(
                     {
                         vol.Required("enabled", default=vacation.get("enabled", False)): (
@@ -539,13 +556,13 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                             default=vacation.get(
                                 "even_year_first_location", DEFAULT_LOCATION
                             ),
-                        ): location_selector(locations),
+                        ): self._location_selector(),
                         vol.Required(
                             "odd_year_first_location",
                             default=vacation.get(
                                 "odd_year_first_location", DEFAULT_LOCATION
                             ),
-                        ): location_selector(locations),
+                        ): self._location_selector(),
                         vol.Required(
                             "source",
                             default=holidays.get("source", HOLIDAY_SOURCE_MANUAL),
@@ -577,7 +594,6 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                 return await self.async_step_holiday_periods()
             return await self.async_step_init()
 
-        locations = self._locations()
         schema = vol.Schema(
             {
                 vol.Required("enabled", default=vacation.get("enabled", False)): (
@@ -586,11 +602,11 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                 vol.Required(
                     "even_year_first_location",
                     default=vacation.get("even_year_first_location", DEFAULT_LOCATION),
-                ): location_selector(locations),
+                ): self._location_selector(),
                 vol.Required(
                     "odd_year_first_location",
                     default=vacation.get("odd_year_first_location", DEFAULT_LOCATION),
-                ): location_selector(locations),
+                ): self._location_selector(),
                 vol.Required(
                     "source",
                     default=holidays.get("source", HOLIDAY_SOURCE_MANUAL),
@@ -751,9 +767,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                         step_id="date_range_add",
                         data_schema=vol.Schema(
                             {
-                                vol.Required("location"): location_selector(
-                                    self._locations()
-                                ),
+                                vol.Required("location"): self._location_selector(),
                                 vol.Required("start"): FlexibleDateTimeSelector(),
                                 vol.Required("end"): FlexibleDateTimeSelector(),
                                 vol.Optional("reason"): TextSelector(),
@@ -768,7 +782,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
             step_id="date_range_add",
             data_schema=vol.Schema(
                 {
-                    vol.Required("location"): location_selector(self._locations()),
+                    vol.Required("location"): self._location_selector(),
                     vol.Required("start"): FlexibleDateTimeSelector(),
                     vol.Required("end"): FlexibleDateTimeSelector(),
                     vol.Optional("reason"): TextSelector(),
@@ -819,14 +833,14 @@ class ChildScheduleOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """One-off exceptions submenu."""
-        exceptions = await self._async_get_exceptions()
+        self._ensure_config()
         labels = self._labels()
         summary = (
             "\n".join(
-                f"- {format_exception_label(exception, labels)}"
-                for exception in exceptions
+                f"- {self._exception_label(exception)}"
+                for exception in await self._async_get_exceptions()
             )
-            or "-"
+            or labels.none
         )
         return self.async_show_menu(
             step_id="exceptions",
@@ -853,25 +867,57 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                 )
                 return await self.async_step_exceptions()
 
+        suggested = await self._async_exception_suggestions(user_input)
         return self.async_show_form(
             step_id="exception_add",
             data_schema=vol.Schema(
                 {
-                    vol.Required("location"): location_selector(self._locations()),
-                    vol.Required("start"): FlexibleDateTimeSelector(),
-                    vol.Required("end"): FlexibleDateTimeSelector(),
+                    vol.Required(
+                        "location",
+                        description={"suggested_value": suggested["location"]},
+                    ): self._location_selector(),
+                    vol.Required(
+                        "start", description={"suggested_value": suggested["start"]}
+                    ): FlexibleDateTimeSelector(),
+                    vol.Required(
+                        "end", description={"suggested_value": suggested["end"]}
+                    ): FlexibleDateTimeSelector(),
                     vol.Optional("reason"): TextSelector(),
                 }
             ),
             errors=errors,
         )
 
+    async def _async_exception_suggestions(
+        self, user_input: dict[str, Any] | None
+    ) -> dict[str, Any]:
+        """Pre-fill the form: what was typed, else the next period away from default.
+
+        The suggested location is the child's default one, since an exception
+        mostly cancels a planned period.
+        """
+        if user_input is not None:
+            return {key: user_input.get(key) for key in ("location", "start", "end")}
+        coordinator: ChildScheduleCoordinator | None = self.config_entry.runtime_data
+        period = (
+            await coordinator.async_get_next_cancellable_period()
+            if coordinator is not None
+            else None
+        )
+        fmt = "%Y-%m-%d %H:%M:%S"
+        return {
+            "location": self.config_entry.data.get(
+                CONF_DEFAULT_LOCATION, DEFAULT_LOCATION
+            ),
+            "start": period.start.strftime(fmt) if period else None,
+            "end": period.end.strftime(fmt) if period else None,
+        }
+
     async def async_step_exception_remove(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Remove persisted exceptions."""
         exceptions = await self._async_get_exceptions()
-        labels = self._labels()
         if user_input is not None:
             await self._async_remove_exceptions(set(user_input.get("exceptions", [])))
             return await self.async_step_exceptions()
@@ -885,7 +931,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
                             options=[
                                 {
                                     "value": exception.id,
-                                    "label": format_exception_label(exception, labels),
+                                    "label": self._exception_label(exception),
                                 }
                                 for exception in exceptions
                             ],

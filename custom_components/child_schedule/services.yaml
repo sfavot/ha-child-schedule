@@ -69,3 +69,11 @@ remove_exception:
       required: true
       selector:
         text:
+
+cancel_next_period:
+  fields:
+    child_id:
+      required: true
+      example: alex
+      selector:
+        text:

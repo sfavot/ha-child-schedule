@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import voluptuous as vol
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
@@ -17,6 +19,7 @@ from .const import (
     ATTR_START,
     DOMAIN,
     SERVICE_ADD_EXCEPTION,
+    SERVICE_CANCEL_NEXT_PERIOD,
     SERVICE_CLEAR_OVERRIDE,
     SERVICE_REMOVE_EXCEPTION,
     SERVICE_SET_OVERRIDE,
@@ -55,6 +58,12 @@ REMOVE_EXCEPTION_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_CHILD_ID): cv.string,
         vol.Required(ATTR_EXCEPTION_ID): cv.string,
+    }
+)
+
+CANCEL_NEXT_PERIOD_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_CHILD_ID): cv.string,
     }
 )
 
@@ -106,6 +115,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
         coordinator = _find_coordinator(hass, call.data[ATTR_CHILD_ID])
         await coordinator.async_remove_exceptions({call.data[ATTR_EXCEPTION_ID]})
 
+    async def handle_cancel_next_period(call: ServiceCall) -> dict[str, Any]:
+        coordinator = _find_coordinator(hass, call.data[ATTR_CHILD_ID])
+        exception = await coordinator.async_cancel_next_period()
+        return {
+            ATTR_EXCEPTION_ID: exception.id,
+            ATTR_LOCATION: exception.location,
+            ATTR_START: exception.start.isoformat(),
+            ATTR_END: exception.end.isoformat(),
+        }
+
     hass.services.async_register(
         DOMAIN, SERVICE_SET_OVERRIDE, handle_set_override, schema=SET_OVERRIDE_SCHEMA
     )
@@ -123,4 +142,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_REMOVE_EXCEPTION,
         handle_remove_exception,
         schema=REMOVE_EXCEPTION_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CANCEL_NEXT_PERIOD,
+        handle_cancel_next_period,
+        schema=CANCEL_NEXT_PERIOD_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )

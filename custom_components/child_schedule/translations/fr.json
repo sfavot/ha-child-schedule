@@ -172,7 +172,8 @@
           "start": "Début",
           "end": "Fin",
           "reason": "Raison (optionnel)"
-        }
+        },
+        "description": "Préremplie avec le prochain créneau hors du lieu par défaut, pour l'annuler. Appliquée immédiatement."
       },
       "exception_remove": {
         "title": "Supprimer des exceptions",
@@ -256,6 +257,14 @@
       "tracker": {
         "name": "Suivi"
       }
+    },
+    "button": {
+      "cancel_next_period": {
+        "name": "Annuler le prochain créneau"
+      },
+      "restore_schedule": {
+        "name": "Rétablir le planning"
+      }
     }
   },
   "services": {
@@ -334,11 +343,27 @@
           "description": "Identifiant de l'exception renvoyé lors de son ajout."
         }
       }
+    },
+    "cancel_next_period": {
+      "name": "Annuler le prochain créneau",
+      "description": "Annule le créneau en cours ou le prochain créneau hors du lieu par défaut, en remettant le lieu par défaut exactement sur ce créneau. Renvoie l'exception créée.",
+      "fields": {
+        "child_id": {
+          "name": "ID de l'enfant",
+          "description": "Identifiant de l'enfant (slug du nom de l'enfant)."
+        }
+      }
     }
   },
   "exceptions": {
     "unknown_child": {
       "message": "Aucun enfant avec l'ID {child_id} n'est configuré."
+    },
+    "no_cancellable_period": {
+      "message": "Aucun créneau hors du lieu par défaut à annuler pour {child} dans les 31 prochains jours."
+    },
+    "nothing_to_restore": {
+      "message": "Aucun créneau annulé à rétablir pour {child}."
     }
   }
 }

@@ -172,7 +172,8 @@
           "start": "Start",
           "end": "End",
           "reason": "Reason (optional)"
-        }
+        },
+        "description": "Pre-filled with the next period away from the default location, to cancel it. Applied immediately."
       },
       "exception_remove": {
         "title": "Remove exceptions",
@@ -256,6 +257,14 @@
       "tracker": {
         "name": "Tracker"
       }
+    },
+    "button": {
+      "cancel_next_period": {
+        "name": "Cancel next period"
+      },
+      "restore_schedule": {
+        "name": "Restore schedule"
+      }
     }
   },
   "services": {
@@ -334,11 +343,27 @@
           "description": "The exception identifier returned when it was added."
         }
       }
+    },
+    "cancel_next_period": {
+      "name": "Cancel next period",
+      "description": "Cancel the period in progress or the next one away from the default location, by putting the default location back on exactly that period. Returns the exception created.",
+      "fields": {
+        "child_id": {
+          "name": "Child ID",
+          "description": "Identifier of the child (slug of the child name)."
+        }
+      }
     }
   },
   "exceptions": {
     "unknown_child": {
       "message": "No child with ID {child_id} is configured."
+    },
+    "no_cancellable_period": {
+      "message": "No period away from the default location to cancel for {child} in the next 31 days."
+    },
+    "nothing_to_restore": {
+      "message": "No cancelled period to restore for {child}."
     }
   }
 }

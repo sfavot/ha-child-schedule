@@ -25,6 +25,7 @@ Suggested priorities: default `0`, weekly schedule `10`, school `20`, vacation a
   - school holiday dates entered manually **or fetched from the official French calendar** (data.education.gouv.fr) by zone (A, B, C, Corsica).
 - **Manual override services** to force a location at any time. Overrides are **persisted** across restarts.
 - **Schedule exceptions** (one-off date ranges) via services or the options editor, also persisted.
+- **Cancel the next period in one tap**: a button (or service) that puts the default location back on the next planned period away from it, e.g. the day at the other parent's that gets cancelled. A second button restores the planned schedule.
 - French public holidays via the `holidays` package (with static fallback if unavailable).
 
 ## Entities
@@ -40,8 +41,18 @@ For each child (one config entry per child):
 | `binary_sensor.<child>_at_school` | On when effective location is `school` |
 | `device_tracker.<child>_tracker` | Schedule location as a device tracker (for Person entities); positioned on the map when the location has a zone |
 | `calendar.<child>_schedule` | Custody schedule as all-day calendar events |
+| `button.<child>_cancel_next_period` | Cancel the next period away from the default location (see below) |
+| `button.<child>_restore_schedule` | Remove the cancellations made with the button above |
 
 All entities expose attributes: `child_name`, `effective_location`, `assigned_location`, `source`, `reason`, `priority`, `period_start`, `period_end`, `next_change`, `iso_week`, `metadata`, `school_holiday_source` (`manual`, `api`, or `api_fallback`).
+
+`sensor.<child>_location` also exposes `exceptions` (the exceptions in progress or upcoming, each with `id`, `location`, `start`, `end`, `reason`, `origin`) and `next_cancellable_period` (`location`, `start`, `end`, `in_progress`; `null` when nothing can be cancelled).
+
+### Cancelling the next period
+
+Pressing **Cancel next period** looks for the period in progress, or else the next one within 31 days, whose assigned location differs from the child's default location, and adds a persisted exception putting the default location back on exactly that period (from now if it is already in progress). Periods already covered by an exception or a manual override are skipped. The exception is tagged (`origin: cancellation`) so it can be recognised. If there is nothing to cancel, the button reports an error.
+
+**Restore schedule** removes the cancellations in progress or upcoming. Exceptions entered by hand are never touched. With nothing to restore, it reports an error rather than doing nothing silently. Past cancellations stay in the exception list until removed from the options.
 
 ### Showing the child on the map
 
@@ -53,6 +64,9 @@ In the options, **Location zones** links each location to a Home Assistant zone 
 - `child_schedule.clear_override`: return to the planned schedule.
 - `child_schedule.add_exception`: add a one-off exception for a date range (persisted).
 - `child_schedule.remove_exception`: remove a persisted exception by ID.
+- `child_schedule.cancel_next_period` (`child_id`): same as the cancel button. Supports a response with `exception_id`, `location`, `start` and `end` of the exception created.
+
+In the options editor, **One-off exceptions → Add** shows the locations by their label and is pre-filled with the next period away from the default location.
 
 ## Installation
 
@@ -90,4 +104,4 @@ V0 computes `next_change` and the timeline by sampling every 15 minutes over 90 
 uv run --with pytest pytest tests/
 ```
 
-Tests cover the pure engine, the schedule builder, and the API parsing, and run without Home Assistant.
+Tests cover the pure engine (including cancelling the next period), the schedule builder, and the API parsing, and run without Home Assistant.

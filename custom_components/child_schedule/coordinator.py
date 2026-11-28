@@ -3,19 +3,28 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, UPDATE_INTERVAL
-from .engine import ScheduleEngine
+from .engine import CancellablePeriod, ScheduleEngine
 from .models import ScheduleResult, TimelineSegment
-from .rules import ExceptionRule, ManualOverride, ManualOverrideRule, ScheduleException
+from .rules import (
+    EXCEPTION_ORIGIN_CANCELLATION,
+    ExceptionRule,
+    ManualOverride,
+    ManualOverrideRule,
+    ScheduleException,
+    pending_cancellations,
+    pending_exceptions,
+)
 from .runtime_state import RuntimeState
 from .runtime_store import ChildScheduleRuntimeStore
 from .utils.datetime import iso_week
@@ -24,6 +33,9 @@ if TYPE_CHECKING:
     pass
 
 _LOGGER = logging.getLogger(__name__)
+
+CANCELLATION_REASON = "Period cancelled"
+"""Reason stored on exceptions created by "cancel next period" (origin marks them)."""
 
 type ChildScheduleConfigEntry = ConfigEntry[ChildScheduleCoordinator]
 
@@ -37,6 +49,8 @@ class ChildScheduleData:
     iso_week: int
     school_holiday_source: str
     assigned_segment: TimelineSegment | None = None
+    exceptions: list[ScheduleException] = field(default_factory=list)
+    next_cancellable: CancellablePeriod | None = None
 
 
 class ChildScheduleCoordinator(DataUpdateCoordinator[ChildScheduleData]):
@@ -112,6 +126,19 @@ class ChildScheduleCoordinator(DataUpdateCoordinator[ChildScheduleData]):
             iso_week=iso_week(now.date()),
             school_holiday_source=self.school_holiday_source,
             assigned_segment=self.engine.assigned_segment_at(now),
+            exceptions=self._pending_exceptions(now),
+            next_cancellable=self.engine.next_cancellable_period(now),
+        )
+
+    def _pending_exceptions(self, now: datetime) -> list[ScheduleException]:
+        rule = self._exception_rule()
+        return pending_exceptions(list(rule.exceptions), now) if rule else []
+
+    async def async_get_next_cancellable_period(self) -> CancellablePeriod | None:
+        """Return the period that "cancel next period" would cancel."""
+        now = dt_util.now()
+        return await self.hass.async_add_executor_job(
+            self.engine.next_cancellable_period, now
         )
 
     async def async_get_timeline(
@@ -186,3 +213,45 @@ class ChildScheduleCoordinator(DataUpdateCoordinator[ChildScheduleData]):
             rule.remove(exception_id)
         self._invalidate_next_change_cache()
         await self.async_request_refresh()
+
+    async def async_cancel_next_period(self) -> ScheduleException:
+        """Put the default location back on the next period away from it.
+
+        Adds a persisted exception covering exactly that period (from now when
+        it is already in progress). Raises when there is nothing to cancel.
+        """
+        period = await self.async_get_next_cancellable_period()
+        if period is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="no_cancellable_period",
+                translation_placeholders={"child": self.child_name},
+            )
+        exception = ScheduleException(
+            location=self.engine.child.default_location,
+            start=period.start,
+            end=period.end,
+            reason=CANCELLATION_REASON,
+            origin=EXCEPTION_ORIGIN_CANCELLATION,
+        )
+        await self.async_add_exception(exception)
+        return exception
+
+    async def async_restore_schedule(self) -> list[ScheduleException]:
+        """Remove the in-progress and upcoming cancellations.
+
+        Exceptions entered by hand are left alone. Raises when there is no
+        cancellation to remove, so a button press never fails silently.
+        """
+        rule = self._exception_rule()
+        cancellations = (
+            pending_cancellations(list(rule.exceptions), dt_util.now()) if rule else []
+        )
+        if not cancellations:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="nothing_to_restore",
+                translation_placeholders={"child": self.child_name},
+            )
+        await self.async_remove_exceptions({item.id for item in cancellations})
+        return cancellations

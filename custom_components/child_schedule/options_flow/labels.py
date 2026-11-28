@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
+
+from ..utils.location_labels import display_location
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,6 +18,8 @@ class EditorLabels:
     holiday_extend_end: str
     no_alternate: str
     arrow: str
+    date_format: str
+    none: str
 
 
 _LABELS_EN = EditorLabels(
@@ -25,6 +30,8 @@ _LABELS_EN = EditorLabels(
     holiday_extend_end="holiday end",
     no_alternate="no alternation",
     arrow="→",
+    date_format="%Y-%m-%d %H:%M",
+    none="None",
 )
 
 _LABELS_FR = EditorLabels(
@@ -35,6 +42,8 @@ _LABELS_FR = EditorLabels(
     holiday_extend_end="prolong. fin",
     no_alternate="sans alternance",
     arrow="→",
+    date_format="%d/%m/%Y %H:%M",
+    none="Aucune",
 )
 
 
@@ -81,9 +90,19 @@ def format_range_label(date_range: dict[str, Any], labels: EditorLabels) -> str:
     )
 
 
-def format_exception_label(exception: Any, labels: EditorLabels) -> str:
+def format_exception_label(
+    exception: Any,
+    labels: EditorLabels,
+    location_labels: Mapping[str, str] | None = None,
+) -> str:
+    """Readable one-line summary: label of the place, weekday and dates."""
     reason = f" ({exception.reason})" if getattr(exception, "reason", None) else ""
+    start = exception.start
+    end = exception.end
     return (
-        f"{exception.location}: {exception.start.isoformat()} "
-        f"{labels.arrow} {exception.end.isoformat()}{reason}"
+        f"{display_location(exception.location, location_labels)}: "
+        f"{labels.weekdays[start.weekday()]} {start.strftime(labels.date_format)} "
+        f"{labels.arrow} "
+        f"{labels.weekdays[end.weekday()]} {end.strftime(labels.date_format)}"
+        f"{reason}"
     )
