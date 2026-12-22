@@ -12,9 +12,12 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTR_CHILD_ID,
+    ATTR_CLEAR_POSITION,
     ATTR_END,
     ATTR_EXCEPTION_ID,
+    ATTR_LATITUDE,
     ATTR_LOCATION,
+    ATTR_LONGITUDE,
     ATTR_REASON,
     ATTR_START,
     DOMAIN,
@@ -23,10 +26,16 @@ from .const import (
     SERVICE_CLEAR_OVERRIDE,
     SERVICE_REMOVE_EXCEPTION,
     SERVICE_SET_OVERRIDE,
+    SERVICE_UPDATE_EXCEPTION,
 )
 from .coordinator import ChildScheduleCoordinator
 from .options_flow.selectors import ha_datetime
-from .rules import ManualOverride, ScheduleException
+from .rules import (
+    ExceptionPeriodError,
+    ManualOverride,
+    ScheduleException,
+    UnknownExceptionError,
+)
 
 SET_OVERRIDE_SCHEMA = vol.Schema(
     {
@@ -51,7 +60,36 @@ ADD_EXCEPTION_SCHEMA = vol.Schema(
         vol.Required(ATTR_START): ha_datetime,
         vol.Required(ATTR_END): ha_datetime,
         vol.Optional(ATTR_REASON): cv.string,
+        vol.Inclusive(ATTR_LATITUDE, "position"): cv.latitude,
+        vol.Inclusive(ATTR_LONGITUDE, "position"): cv.longitude,
     }
+)
+
+def _new_position_or_clear(data: dict[str, Any]) -> dict[str, Any]:
+    """Refuse a new point together with ``clear_position: true``.
+
+    ``clear_position`` defaults to false, so a key count would always see it.
+    """
+    if data[ATTR_CLEAR_POSITION] and ATTR_LATITUDE in data:
+        raise vol.Invalid("clear_position cannot be combined with latitude/longitude")
+    return data
+
+
+UPDATE_EXCEPTION_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required(ATTR_CHILD_ID): cv.string,
+            vol.Required(ATTR_EXCEPTION_ID): cv.string,
+            vol.Optional(ATTR_LOCATION): cv.string,
+            vol.Optional(ATTR_START): ha_datetime,
+            vol.Optional(ATTR_END): ha_datetime,
+            vol.Optional(ATTR_REASON): cv.string,
+            vol.Inclusive(ATTR_LATITUDE, "position"): cv.latitude,
+            vol.Inclusive(ATTR_LONGITUDE, "position"): cv.longitude,
+            vol.Optional(ATTR_CLEAR_POSITION, default=False): cv.boolean,
+        }
+    ),
+    _new_position_or_clear,
 )
 
 REMOVE_EXCEPTION_SCHEMA = vol.Schema(
@@ -108,8 +146,43 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 start=call.data[ATTR_START],
                 end=call.data[ATTR_END],
                 reason=call.data.get(ATTR_REASON),
+                latitude=call.data.get(ATTR_LATITUDE),
+                longitude=call.data.get(ATTR_LONGITUDE),
             )
         )
+
+    async def handle_update_exception(call: ServiceCall) -> None:
+        coordinator = _find_coordinator(hass, call.data[ATTR_CHILD_ID])
+        exception_id = call.data[ATTR_EXCEPTION_ID]
+        changes = {
+            key: call.data[key]
+            for key in (
+                ATTR_LOCATION,
+                ATTR_START,
+                ATTR_END,
+                ATTR_REASON,
+                ATTR_LATITUDE,
+                ATTR_LONGITUDE,
+            )
+            if key in call.data
+        }
+        try:
+            await coordinator.async_update_exception(
+                exception_id,
+                clear_position=call.data[ATTR_CLEAR_POSITION],
+                **changes,
+            )
+        except UnknownExceptionError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="unknown_exception",
+                translation_placeholders={"exception_id": exception_id},
+            ) from err
+        except ExceptionPeriodError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_exception_period",
+            ) from err
 
     async def handle_remove_exception(call: ServiceCall) -> None:
         coordinator = _find_coordinator(hass, call.data[ATTR_CHILD_ID])
@@ -136,6 +209,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_ADD_EXCEPTION, handle_add_exception, schema=ADD_EXCEPTION_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_UPDATE_EXCEPTION,
+        handle_update_exception,
+        schema=UPDATE_EXCEPTION_SCHEMA,
     )
     hass.services.async_register(
         DOMAIN,

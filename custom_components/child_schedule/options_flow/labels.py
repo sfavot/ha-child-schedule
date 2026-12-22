@@ -20,6 +20,7 @@ class EditorLabels:
     arrow: str
     date_format: str
     none: str
+    on_map: str
 
 
 _LABELS_EN = EditorLabels(
@@ -32,6 +33,7 @@ _LABELS_EN = EditorLabels(
     arrow="→",
     date_format="%Y-%m-%d %H:%M",
     none="None",
+    on_map="on the map",
 )
 
 _LABELS_FR = EditorLabels(
@@ -44,6 +46,7 @@ _LABELS_FR = EditorLabels(
     arrow="→",
     date_format="%d/%m/%Y %H:%M",
     none="Aucune",
+    on_map="sur la carte",
 )
 
 
@@ -97,6 +100,7 @@ def format_exception_label(
 ) -> str:
     """Readable one-line summary: label of the place, weekday and dates."""
     reason = f" ({exception.reason})" if getattr(exception, "reason", None) else ""
+    on_map = f" [{labels.on_map}]" if getattr(exception, "has_position", False) else ""
     start = exception.start
     end = exception.end
     return (
@@ -104,5 +108,5 @@ def format_exception_label(
         f"{labels.weekdays[start.weekday()]} {start.strftime(labels.date_format)} "
         f"{labels.arrow} "
         f"{labels.weekdays[end.weekday()]} {end.strftime(labels.date_format)}"
-        f"{reason}"
+        f"{reason}{on_map}"
     )

@@ -4,10 +4,14 @@ from .base import DefaultRule, ScheduleRule
 from .date_range import DateRangeRule, DateRangeSlot
 from .exception import (
     EXCEPTION_ORIGIN_CANCELLATION,
+    ExceptionPeriodError,
     ExceptionRule,
     ScheduleException,
+    UnknownExceptionError,
+    merge_exception,
     pending_cancellations,
     pending_exceptions,
+    replace_exception,
 )
 from .override import ManualOverride, ManualOverrideRule
 from .school import SchoolRule
@@ -19,15 +23,19 @@ __all__ = [
     "DateRangeRule",
     "DateRangeSlot",
     "DefaultRule",
+    "ExceptionPeriodError",
     "ExceptionRule",
     "ManualOverride",
     "ManualOverrideRule",
     "ScheduleException",
     "ScheduleRule",
     "SchoolRule",
+    "UnknownExceptionError",
     "VacationAlternationRule",
     "WeeklyScheduleRule",
     "WeeklySlot",
+    "merge_exception",
     "pending_cancellations",
     "pending_exceptions",
+    "replace_exception",
 ]

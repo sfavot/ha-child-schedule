@@ -52,7 +52,14 @@ class LocationSensor(ChildScheduleEntity, SensorEntity):
         period = data.next_cancellable
         return {
             **super().extra_state_attributes,
-            ATTR_EXCEPTIONS: [exception_to_dict(item) for item in data.exceptions],
+            ATTR_EXCEPTIONS: [
+                {
+                    key: value
+                    for key, value in exception_to_dict(item).items()
+                    if value is not None or key not in ("latitude", "longitude")
+                }
+                for item in data.exceptions
+            ],
             ATTR_NEXT_CANCELLABLE_PERIOD: (
                 {
                     "location": period.location,

@@ -54,6 +54,8 @@ def exception_to_dict(exception: ScheduleException) -> dict[str, Any]:
         "end": _dt_to_str(exception.end),
         "reason": exception.reason,
         "origin": exception.origin,
+        "latitude": exception.latitude,
+        "longitude": exception.longitude,
     }
 
 
@@ -65,6 +67,8 @@ def exception_from_dict(data: dict[str, Any]) -> ScheduleException:
         end=_dt_from_str(data["end"]),
         reason=data.get("reason"),
         origin=data.get("origin"),
+        latitude=data.get("latitude"),
+        longitude=data.get("longitude"),
     )
 
 

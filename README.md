@@ -48,7 +48,7 @@ Entity IDs are built from the child ID, not the device name or the UI language. 
 
 All entities expose attributes: `child_name`, `effective_location`, `assigned_location`, `source`, `reason`, `priority`, `period_start`, `period_end`, `next_change`, `iso_week`, `metadata`, `school_holiday_source` (`manual`, `api`, or `api_fallback`).
 
-`sensor.<child>_location` also exposes `exceptions` (the exceptions in progress or upcoming, each with `id`, `location`, `start`, `end`, `reason`, `origin`) and `next_cancellable_period` (`location`, `start`, `end`, `in_progress`; `null` when nothing can be cancelled).
+`sensor.<child>_location` also exposes `exceptions` (the exceptions in progress or upcoming, each with `id`, `location`, `start`, `end`, `reason`, `origin`, plus `latitude` and `longitude` when it has a point on the map) and `next_cancellable_period` (`location`, `start`, `end`, `in_progress`; `null` when nothing can be cancelled).
 
 ### Cancelling the next period
 
@@ -60,11 +60,18 @@ Pressing **Cancel next period** looks for the period in progress, or else the ne
 
 In the options, **Location zones** links each location to a Home Assistant zone (create the zones first in **Settings → Areas, labels & zones → Zones**). When the effective location has a zone, the tracker reports the zone's coordinates: the child shows on the map and the tracker state is the zone (`home` for the Home zone). The `home` location uses the Home zone by default. A location without a zone keeps its code as the tracker state, without a position.
 
+A one-off exception can also carry a **point on the map** (`latitude` and `longitude`, both or neither). While it applies, the tracker reports that point and its state is the location's label (e.g. `Grandparents`) instead of a zone, which suits a stay away from any zone. In the options, **One-off exceptions → Add** has an optional map picker; the `add_exception` service takes `latitude` and `longitude`. A manual override takes precedence and shows the usual zone behaviour.
+
+### Editing an exception
+
+In the options, **One-off exceptions → Edit an exception** lets you pick an exception and change its location, period, reason or map point (clear the map picker to remove the point). The `update_exception` service does the same: `child_id` and `exception_id` are required, and only the other fields you give (`location`, `start`, `end`, `reason`, `latitude` with `longitude`) change. Send an empty `reason` to remove it, or `clear_position: true` to remove the map point. The exception keeps its ID, its place in the list (the first matching exception wins) and its `origin`. The result must start before it ends, and an unknown ID is reported as an error.
+
 ## Services
 
 - `child_schedule.set_override`: manually force a location (highest priority, persisted).
 - `child_schedule.clear_override`: return to the planned schedule.
 - `child_schedule.add_exception`: add a one-off exception for a date range (persisted).
+- `child_schedule.update_exception`: edit a persisted one-off exception by ID (see below).
 - `child_schedule.remove_exception`: remove a persisted exception by ID.
 - `child_schedule.cancel_next_period` (`child_id`): same as the cancel button. Supports a response with `exception_id`, `location`, `start` and `end` of the exception created.
 

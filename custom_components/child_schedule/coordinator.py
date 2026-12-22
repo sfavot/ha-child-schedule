@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -22,6 +22,8 @@ from .rules import (
     ManualOverride,
     ManualOverrideRule,
     ScheduleException,
+    UnknownExceptionError,
+    merge_exception,
     pending_cancellations,
     pending_exceptions,
 )
@@ -172,6 +174,16 @@ class ChildScheduleCoordinator(DataUpdateCoordinator[ChildScheduleData]):
                 return rule
         return None
 
+    async def _async_refresh_now(self) -> None:
+        """Refresh the entities right away after a change.
+
+        ``async_request_refresh`` is debounced (10 s cooldown, leading edge
+        only): a second change within the cooldown of the first one would only
+        reach the entities once the cooldown ends. A change made by a service
+        call must show immediately, so refresh without the debouncer.
+        """
+        await self.async_refresh()
+
     async def async_set_override(self, override: ManualOverride) -> None:
         """Set the manual override, persist it, and refresh."""
         rule = self._override_rule()
@@ -180,7 +192,7 @@ class ChildScheduleCoordinator(DataUpdateCoordinator[ChildScheduleData]):
         await self._runtime_store.async_set_override(override)
         rule.set_override(override)
         self._invalidate_next_change_cache()
-        await self.async_request_refresh()
+        await self._async_refresh_now()
 
     async def async_clear_override(self) -> None:
         """Clear the manual override, persist, and refresh."""
@@ -190,7 +202,7 @@ class ChildScheduleCoordinator(DataUpdateCoordinator[ChildScheduleData]):
         await self._runtime_store.async_clear_override()
         rule.clear_override()
         self._invalidate_next_change_cache()
-        await self.async_request_refresh()
+        await self._async_refresh_now()
 
     async def async_add_exception(self, exception: ScheduleException) -> str:
         """Add a persisted exception and refresh."""
@@ -200,8 +212,35 @@ class ChildScheduleCoordinator(DataUpdateCoordinator[ChildScheduleData]):
         await self._runtime_store.async_add_exception(exception)
         rule.add(exception)
         self._invalidate_next_change_cache()
-        await self.async_request_refresh()
+        await self._async_refresh_now()
         return exception.id
+
+    async def async_update_exception(
+        self, exception_id: str, **changes: Any
+    ) -> ScheduleException:
+        """Edit an exception in place, persist it and refresh.
+
+        ``changes`` are the keyword arguments of :func:`merge_exception`
+        (``location``, ``start``, ``end``, ``reason``, ``latitude``,
+        ``longitude``, ``clear_position``). The id, the origin and the position
+        in the list are kept. Raises :class:`UnknownExceptionError` for an
+        unknown id and :class:`ExceptionPeriodError` when the result does not
+        start before it ends.
+        """
+        rule = self._exception_rule()
+        if rule is None:
+            raise ValueError("No exception rule configured for this child")
+        existing = next(
+            (item for item in rule.exceptions if item.id == exception_id), None
+        )
+        if existing is None:
+            raise UnknownExceptionError(exception_id)
+        updated = merge_exception(existing, **changes)
+        await self._runtime_store.async_update_exception(updated)
+        rule.replace(updated)
+        self._invalidate_next_change_cache()
+        await self._async_refresh_now()
+        return updated
 
     async def async_remove_exceptions(self, exception_ids: set[str]) -> None:
         """Remove persisted exceptions and refresh."""
@@ -212,7 +251,7 @@ class ChildScheduleCoordinator(DataUpdateCoordinator[ChildScheduleData]):
         for exception_id in exception_ids:
             rule.remove(exception_id)
         self._invalidate_next_change_cache()
-        await self.async_request_refresh()
+        await self._async_refresh_now()
 
     async def async_cancel_next_period(self) -> ScheduleException:
         """Put the default location back on the next period away from it.

@@ -161,6 +161,7 @@
         "description": "Dérogations temporaires au planning (priorité plus haute que les périodes ponctuelles). Appliquées immédiatement.\n\nExceptions actuelles :\n{exceptions}",
         "menu_options": {
           "exception_add": "Ajouter une exception",
+          "exception_edit": "Modifier une exception",
           "exception_remove": "Supprimer des exceptions",
           "init": "Retour au menu"
         }
@@ -171,9 +172,34 @@
           "location": "Lieu",
           "start": "Début",
           "end": "Fin",
-          "reason": "Raison (optionnel)"
+          "reason": "Raison (optionnel)",
+          "position": "Endroit sur la carte"
+        },
+        "data_description": {
+          "position": "Facultatif : où l’enfant apparaît sur la carte pendant cette période."
         },
         "description": "Préremplie avec le prochain créneau hors du lieu par défaut, pour l'annuler. Appliquée immédiatement."
+      },
+      "exception_edit": {
+        "title": "Modifier une exception",
+        "description": "Choisissez l'exception à modifier. Appliqué immédiatement.",
+        "data": {
+          "exception": "Exception à modifier"
+        }
+      },
+      "exception_edit_form": {
+        "title": "Modifier une exception",
+        "data": {
+          "location": "Lieu",
+          "start": "Début",
+          "end": "Fin",
+          "reason": "Raison (optionnel)",
+          "position": "Endroit sur la carte"
+        },
+        "data_description": {
+          "position": "Facultatif : où l’enfant apparaît sur la carte pendant cette période."
+        },
+        "description": "Modifiez les valeurs ci-dessous. Videz le point sur la carte pour le retirer. Appliqué immédiatement."
       },
       "exception_remove": {
         "title": "Supprimer des exceptions",
@@ -327,6 +353,56 @@
         "reason": {
           "name": "Raison",
           "description": "Raison optionnelle affichée dans les attributs des entités."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Latitude du point où l’enfant apparaît sur la carte pendant l’exception. À renseigner avec la longitude."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Longitude du point où l’enfant apparaît sur la carte pendant l’exception. À renseigner avec la latitude."
+        }
+      }
+    },
+    "update_exception": {
+      "name": "Modifier une exception",
+      "description": "Modifie une exception ponctuelle persistée sur place (même ID, même ordre de priorité). Seuls les champs renseignés changent.",
+      "fields": {
+        "child_id": {
+          "name": "ID de l'enfant",
+          "description": "Identifiant de l'enfant (slug du nom de l'enfant)."
+        },
+        "exception_id": {
+          "name": "ID de l'exception",
+          "description": "Identifiant de l'exception à modifier."
+        },
+        "location": {
+          "name": "Lieu",
+          "description": "Nouveau lieu. Laissez vide pour le conserver."
+        },
+        "start": {
+          "name": "Début",
+          "description": "Nouveau début. Laissez vide pour le conserver."
+        },
+        "end": {
+          "name": "Fin",
+          "description": "Nouvelle fin. Laissez vide pour la conserver."
+        },
+        "reason": {
+          "name": "Motif",
+          "description": "Nouveau motif. Laissez vide pour le conserver ; envoyez un texte vide pour le retirer."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Nouvelle latitude du point sur la carte. À renseigner avec la longitude."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Nouvelle longitude du point sur la carte. À renseigner avec la latitude."
+        },
+        "clear_position": {
+          "name": "Retirer le point sur la carte",
+          "description": "Retire le point sur la carte de l'exception."
         }
       }
     },
@@ -364,6 +440,12 @@
     },
     "nothing_to_restore": {
       "message": "Aucun créneau annulé à rétablir pour {child}."
+    },
+    "unknown_exception": {
+      "message": "Aucune exception avec l'ID {exception_id} pour cet enfant."
+    },
+    "invalid_exception_period": {
+      "message": "L'exception doit commencer avant sa fin."
     }
   }
 }

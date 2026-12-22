@@ -57,6 +57,76 @@ add_exception:
       example: Alex at camp
       selector:
         text:
+    latitude:
+      required: false
+      example: 43.2965
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      required: false
+      example: 5.3698
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box
+
+update_exception:
+  fields:
+    child_id:
+      required: true
+      example: alex
+      selector:
+        text:
+    exception_id:
+      required: true
+      selector:
+        text:
+    location:
+      required: false
+      selector:
+        text:
+    start:
+      required: false
+      selector:
+        datetime:
+    end:
+      required: false
+      selector:
+        datetime:
+    reason:
+      required: false
+      example: Alex at camp
+      selector:
+        text:
+    latitude:
+      required: false
+      example: 43.2965
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      required: false
+      example: 5.3698
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box
+    clear_position:
+      required: false
+      default: false
+      selector:
+        boolean:
 
 remove_exception:
   fields:

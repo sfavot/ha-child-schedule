@@ -161,6 +161,7 @@
         "description": "Temporary overrides on top of the planned schedule (higher priority than one-off periods). Applied immediately.\n\nCurrent exceptions:\n{exceptions}",
         "menu_options": {
           "exception_add": "Add an exception",
+          "exception_edit": "Edit an exception",
           "exception_remove": "Remove exceptions",
           "init": "Back to menu"
         }
@@ -171,9 +172,34 @@
           "location": "Location",
           "start": "Start",
           "end": "End",
-          "reason": "Reason (optional)"
+          "reason": "Reason (optional)",
+          "position": "Spot on the map"
+        },
+        "data_description": {
+          "position": "Optional: where the child shows on the map during this period."
         },
         "description": "Pre-filled with the next period away from the default location, to cancel it. Applied immediately."
+      },
+      "exception_edit": {
+        "title": "Edit an exception",
+        "description": "Pick the exception to edit. Applied immediately.",
+        "data": {
+          "exception": "Exception to edit"
+        }
+      },
+      "exception_edit_form": {
+        "title": "Edit an exception",
+        "data": {
+          "location": "Location",
+          "start": "Start",
+          "end": "End",
+          "reason": "Reason (optional)",
+          "position": "Spot on the map"
+        },
+        "data_description": {
+          "position": "Optional: where the child shows on the map during this period."
+        },
+        "description": "Change the values below. Clear the spot on the map to remove it. Applied immediately."
       },
       "exception_remove": {
         "title": "Remove exceptions",
@@ -327,6 +353,56 @@
         "reason": {
           "name": "Reason",
           "description": "Optional reason shown in entity attributes."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Latitude of the point where the child shows on the map during the exception. Set together with longitude."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Longitude of the point where the child shows on the map during the exception. Set together with latitude."
+        }
+      }
+    },
+    "update_exception": {
+      "name": "Update schedule exception",
+      "description": "Edit a persisted one-off exception in place (same ID, same priority order). Only the fields you give are changed.",
+      "fields": {
+        "child_id": {
+          "name": "Child ID",
+          "description": "Identifier of the child (slug of the child name)."
+        },
+        "exception_id": {
+          "name": "Exception ID",
+          "description": "The identifier of the exception to edit."
+        },
+        "location": {
+          "name": "Location",
+          "description": "New location. Leave empty to keep it."
+        },
+        "start": {
+          "name": "Start",
+          "description": "New start. Leave empty to keep it."
+        },
+        "end": {
+          "name": "End",
+          "description": "New end. Leave empty to keep it."
+        },
+        "reason": {
+          "name": "Reason",
+          "description": "New reason. Leave empty to keep it; send an empty text to remove it."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "New latitude of the point on the map. Set together with longitude."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "New longitude of the point on the map. Set together with latitude."
+        },
+        "clear_position": {
+          "name": "Remove map point",
+          "description": "Remove the point on the map from the exception."
         }
       }
     },
@@ -364,6 +440,12 @@
     },
     "nothing_to_restore": {
       "message": "No cancelled period to restore for {child}."
+    },
+    "unknown_exception": {
+      "message": "No exception with ID {exception_id} for this child."
+    },
+    "invalid_exception_period": {
+      "message": "The exception must start before it ends."
     }
   }
 }

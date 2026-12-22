@@ -13,6 +13,8 @@ from homeassistant.helpers.selector import (
     DateSelector,
     EntitySelector,
     EntitySelectorConfig,
+    LocationSelector,
+    LocationSelectorConfig,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -23,7 +25,12 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_CHILD_NAME, CONF_DEFAULT_LOCATION, DEFAULT_LOCATION
 from ..coordinator import ChildScheduleCoordinator
-from ..rules import ScheduleException
+from ..rules import (
+    ExceptionPeriodError,
+    ScheduleException,
+    UnknownExceptionError,
+    merge_exception,
+)
 from ..runtime_store import ChildScheduleRuntimeStore
 from ..schedule_builder import (
     CONF_DATE_RANGES,
@@ -65,6 +72,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
     """
 
     _config: dict[str, Any]
+    _edited_exception_id: str | None = None
 
     def _ensure_config(self) -> None:
         if hasattr(self, "_config"):
@@ -137,6 +145,24 @@ class ChildScheduleOptionsFlow(OptionsFlow):
             return
         store = ChildScheduleRuntimeStore(self.hass, self.config_entry.entry_id)
         await store.async_add_exception(exception)
+        self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+
+    async def _async_update_exception(
+        self, exception_id: str, **changes: Any
+    ) -> None:
+        """Edit an exception; raises UnknownExceptionError / ExceptionPeriodError."""
+        coordinator: ChildScheduleCoordinator | None = self.config_entry.runtime_data
+        if coordinator is not None:
+            await coordinator.async_update_exception(exception_id, **changes)
+            return
+        store = ChildScheduleRuntimeStore(self.hass, self.config_entry.entry_id)
+        state = await store.async_load()
+        existing = next(
+            (item for item in state.exceptions if item.id == exception_id), None
+        )
+        if existing is None:
+            raise UnknownExceptionError(exception_id)
+        await store.async_update_exception(merge_exception(existing, **changes))
         self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
     async def _async_remove_exceptions(self, exception_ids: set[str]) -> None:
@@ -854,7 +880,7 @@ class ChildScheduleOptionsFlow(OptionsFlow):
         )
         return self.async_show_menu(
             step_id="exceptions",
-            menu_options=["exception_add", "exception_remove", "init"],
+            menu_options=["exception_add", "exception_edit", "exception_remove", "init"],
             description_placeholders={"exceptions": summary},
         )
 
@@ -867,12 +893,15 @@ class ChildScheduleOptionsFlow(OptionsFlow):
             if user_input["start"] >= user_input["end"]:
                 errors["base"] = "period_order"
             else:
+                position = user_input.get("position")
                 await self._async_add_exception(
                     ScheduleException(
                         location=user_input["location"],
                         start=user_input["start"],
                         end=user_input["end"],
                         reason=user_input.get("reason") or None,
+                        latitude=position["latitude"] if position else None,
+                        longitude=position["longitude"] if position else None,
                     )
                 )
                 return await self.async_step_exceptions()
@@ -880,21 +909,125 @@ class ChildScheduleOptionsFlow(OptionsFlow):
         suggested = await self._async_exception_suggestions(user_input)
         return self.async_show_form(
             step_id="exception_add",
+            data_schema=self._exception_form_schema(suggested),
+            errors=errors,
+        )
+
+    def _exception_form_schema(self, suggested: dict[str, Any]) -> vol.Schema:
+        """Form shared by "add" and "edit": location, period, reason, map point.
+
+        ``suggested`` holds the values to pre-fill (``location``, ``start``,
+        ``end``, ``reason``, ``position``); none is required.
+        """
+        return vol.Schema(
+            {
+                vol.Required(
+                    "location",
+                    description={"suggested_value": suggested.get("location")},
+                ): self._location_selector(suggested.get("location")),
+                vol.Required(
+                    "start", description={"suggested_value": suggested.get("start")}
+                ): FlexibleDateTimeSelector(),
+                vol.Required(
+                    "end", description={"suggested_value": suggested.get("end")}
+                ): FlexibleDateTimeSelector(),
+                vol.Optional(
+                    "reason", description={"suggested_value": suggested.get("reason")}
+                ): TextSelector(),
+                vol.Optional(
+                    "position",
+                    description={"suggested_value": suggested.get("position")},
+                ): LocationSelector(LocationSelectorConfig(radius=False)),
+            }
+        )
+
+    async def async_step_exception_edit(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Pick the exception to edit."""
+        exceptions = await self._async_get_exceptions()
+        if not exceptions:
+            return await self.async_step_exceptions()
+        if user_input is not None:
+            self._edited_exception_id = user_input["exception"]
+            return await self.async_step_exception_edit_form()
+
+        return self.async_show_form(
+            step_id="exception_edit",
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        "location",
-                        description={"suggested_value": suggested["location"]},
-                    ): self._location_selector(suggested["location"]),
-                    vol.Required(
-                        "start", description={"suggested_value": suggested["start"]}
-                    ): FlexibleDateTimeSelector(),
-                    vol.Required(
-                        "end", description={"suggested_value": suggested["end"]}
-                    ): FlexibleDateTimeSelector(),
-                    vol.Optional("reason"): TextSelector(),
+                    vol.Required("exception"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                {
+                                    "value": exception.id,
+                                    "label": self._exception_label(exception),
+                                }
+                                for exception in exceptions
+                            ],
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
                 }
             ),
+        )
+
+    async def async_step_exception_edit_form(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Edit the picked exception, pre-filled with its current values."""
+        exception_id = self._edited_exception_id
+        current = next(
+            (
+                item
+                for item in await self._async_get_exceptions()
+                if item.id == exception_id
+            ),
+            None,
+        )
+        if current is None:
+            # Removed or never picked: back to the submenu instead of an error page.
+            return await self.async_step_exceptions()
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            position = user_input.get("position")
+            try:
+                await self._async_update_exception(
+                    current.id,
+                    location=user_input["location"],
+                    start=user_input["start"],
+                    end=user_input["end"],
+                    reason=user_input.get("reason") or "",
+                    latitude=position["latitude"] if position else None,
+                    longitude=position["longitude"] if position else None,
+                    clear_position=position is None,
+                )
+            except ExceptionPeriodError:
+                errors["base"] = "period_order"
+            except UnknownExceptionError:
+                return await self.async_step_exceptions()
+            else:
+                return await self.async_step_exceptions()
+            suggested = dict(user_input)
+        else:
+            tz = dt_util.get_default_time_zone()
+            fmt = "%Y-%m-%d %H:%M:%S"
+            suggested = {
+                "location": current.location,
+                "start": normalize_datetime(current.start, tz).strftime(fmt),
+                "end": normalize_datetime(current.end, tz).strftime(fmt),
+                "reason": current.reason,
+                "position": {
+                    "latitude": current.latitude,
+                    "longitude": current.longitude,
+                }
+                if current.has_position
+                else None,
+            }
+        return self.async_show_form(
+            step_id="exception_edit_form",
+            data_schema=self._exception_form_schema(suggested),
             errors=errors,
         )
 
@@ -907,7 +1040,10 @@ class ChildScheduleOptionsFlow(OptionsFlow):
         mostly cancels a planned period.
         """
         if user_input is not None:
-            return {key: user_input.get(key) for key in ("location", "start", "end")}
+            return {
+                key: user_input.get(key)
+                for key in ("location", "start", "end", "reason", "position")
+            }
         coordinator: ChildScheduleCoordinator | None = self.config_entry.runtime_data
         period = (
             await coordinator.async_get_next_cancellable_period()
